@@ -1,17 +1,14 @@
-
 export default async (req) => {
   if (req.method !== "POST") {
-    return new Response("Method not allowed", {
-      status: 405,
-    });
+    return new Response("Method not allowed", { status: 405 });
   }
 
   try {
     const { name, email, message } = await req.json();
 
     if (!name || !email || !message) {
-      return new Response(
-        JSON.stringify({ success: false, error: "All fields are required" }),
+      return Response.json(
+        { success: false, error: "All fields are required" },
         { status: 400 }
       );
     }
@@ -22,21 +19,19 @@ export default async (req) => {
       throw new Error("Discord webhook is not configured");
     }
 
-    const response = await fetch(webhook, {
+    const response = await fetch(webhook.trim(), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         embeds: [
           {
             title: "New Portfolio Contact Message",
             color: 3447003,
             fields: [
-              { name: "Name", value: name },
-              { name: "Email", value: email },
-              { name: "Message", value: message },
+              { name: "Name", value: String(name).slice(0, 1024) },
+              { name: "Email", value: String(email).slice(0, 1024) },
             ],
+            description: String(message).slice(0, 4000),
             timestamp: new Date().toISOString(),
           },
         ],
@@ -44,19 +39,16 @@ export default async (req) => {
     });
 
     if (!response.ok) {
-      throw new Error("Discord webhook failed");
+      const details = await response.text();
+      throw new Error(`Discord webhook failed: ${response.status} ${details}`);
     }
 
-    return new Response(
-      JSON.stringify({ success: true }),
-      { status: 200 }
-    );
-
+    return Response.json({ success: true });
   } catch (error) {
     console.error(error);
 
-    return new Response(
-      JSON.stringify({ success: false, error: "Message sending failed" }),
+    return Response.json(
+      { success: false, error: "Message sending failed" },
       { status: 500 }
     );
   }
